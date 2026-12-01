@@ -111,3 +111,25 @@ class ResolverTests(unittest.TestCase):
         self.put('.claude/rules/test.md')
         with self.assertRaises(ResolutionError):
             self.paths('claude')
+
+    def test_later_import_removes_earlier_suppression(self):
+        self.put('AGENTS.md')
+        self.put('app/CLAUDE.md', '@../AGENTS.md')
+        report = resolve(self.root, 'app', 'claude')
+        self.assertEqual(report['excluded'], [])
+
+    def test_depth_limit(self):
+        self.put('CLAUDE.md', '@1.md')
+        for index in range(1, 6):
+            self.put(f'{index}.md', f'@{index+1}.md' if index < 5 else 'end')
+        with self.assertRaises(ResolutionError):
+            self.paths('claude')
+
+    def test_comments_do_not_import(self):
+        self.put('CLAUDE.md', '<!-- @missing.md -->\nhello')
+        self.assertEqual(self.paths('claude'), ['CLAUDE.md'])
+
+    def test_directory_is_not_instruction_file(self):
+        (self.root / 'AGENTS.md').mkdir()
+        with self.assertRaises(ResolutionError):
+            self.paths()

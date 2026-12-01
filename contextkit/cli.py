@@ -1,0 +1,125 @@
+"""Read-only command line interface and explicit contract validation."""
+import argparse
+import json
+from pathlib import Path, PurePosixPath
+from .resolver import PROFILE, ResolutionError, read, resolve
+
+
+def validate(document):
+    if (not isinstance(document, dict) or set(document) != {'version', 'cases'}
+            or type(document['version']) is not int or document['version'] != 1):
+        raise ResolutionError('Contract must contain version: 1 and cases only')
+    cases = document['cases']
+    if not isinstance(cases, list) or not cases:
+        raise ResolutionError('cases must be a non-empty list')
+    names = set()
+    allowed = {'name', 'agent', 'cwd', 'require', 'forbid', 'mode', 'max_bytes'}
+    for case in cases:
+        if not isinstance(case, dict) or set(case) - allowed:
+            raise ResolutionError('Unknown case field or invalid case')
+        for key in ('name', 'agent', 'cwd'):
+            if not isinstance(case.get(key), str) or not case[key]:
+                raise ResolutionError(f'{key} must be a non-empty string')
+        if case['name'] in names:
+            raise ResolutionError('Case names must be unique')
+        names.add(case['name'])
+        if case['agent'] not in ('codex', 'claude'):
+            raise ResolutionError('agent must be codex or claude')
+        if case.get('mode', 'default') not in ('default', 'both', 'claude-only'):
+            raise ResolutionError('Invalid mode')
+        if case['agent'] == 'codex' and 'mode' in case:
+            raise ResolutionError('mode applies only to Claude')
+        if case['agent'] == 'claude' and 'max_bytes' in case:
+            raise ResolutionError('max_bytes applies only to Codex')
+        budget = case.get('max_bytes', 32768)
+        if type(budget) is not int or budget <= 0:
+            raise ResolutionError('max_bytes must be a positive integer')
+        for key in ('require', 'forbid'):
+            paths = case.get(key, [])
+            if not isinstance(paths, list):
+                raise ResolutionError(f'{key} must be a list')
+            for path in paths:
+                if (not isinstance(path, str) or not path or '\\' in path
+                        or PurePosixPath(path).is_absolute() or '..' in PurePosixPath(path).parts
+                        or PurePosixPath(path).as_posix() != path or path == '.'):
+                    raise ResolutionError('Assertion paths must be normalized relative POSIX paths')
+        if not case.get('require') and not case.get('forbid'):
+            raise ResolutionError('Every case needs at least one assertion')
+        if set(case.get('require', [])) & set(case.get('forbid', [])):
+            raise ResolutionError('A path cannot be both required and forbidden')
+    return cases
+
+
+def check(manifest):
+    manifest = Path(manifest).resolve()
+    cases = validate(json.loads(read(manifest.parent, manifest)))
+    report = {'profile': PROFILE, 'scope': 'repository startup only', 'cases': []}
+    exit_code = 0
+    for case in cases:
+        row = {'name': case['name']}
+        try:
+            resolution = resolve(manifest.parent, case['cwd'], case['agent'],
+                                 mode=case.get('mode', 'default'),
+                                 max_bytes=case.get('max_bytes', 32768))
+            paths = {f['path'] for f in resolution['files']}
+            row.update(resolution=resolution,
+                       missing=sorted(set(case.get('require', [])) - paths),
+                       forbidden=sorted(set(case.get('forbid', [])) & paths))
+            failed = bool(row['missing'] or row['forbidden'])
+            row['status'] = 'fail' if failed else 'pass'
+            exit_code = max(exit_code, int(failed))
+        except (ResolutionError, OSError, UnicodeError) as exc:
+            row.update(status='error', error=str(exc))
+            exit_code = 2
+        report['cases'].append(row)
+    return report, exit_code
+
+
+def render(report):
+    if 'error' in report:
+        return f"ERROR: {report['error']}"
+    lines = [f"{report['profile']} — repository startup model (not a live agent trace)"]
+    if 'cases' in report:
+        for case in report['cases']:
+            lines.append(f"{case['status'].upper()}: {case['name']}")
+            if 'error' in case:
+                lines.append(f"  {case['error']}")
+                continue
+            for path in case['missing']:
+                lines.append(f'  required but absent: {path}')
+            for path in case['forbidden']:
+                lines.append(f'  forbidden but present: {path}')
+            for excluded in case['resolution']['excluded']:
+                lines.append(f"  excluded {excluded['path']}: {excluded['reason']}")
+    else:
+        for item in report['files']:
+            lines.append(f"  + {item['path']} ({item['reason']})")
+        for item in report['excluded']:
+            lines.append(f"  - {item['path']} ({item['reason']})")
+    return '\n'.join(lines)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Test repository instruction reachability contracts')
+    commands = parser.add_subparsers(dest='command', required=True)
+    explain = commands.add_parser('explain', help='Explain modeled startup discovery')
+    explain.add_argument('--root', required=True, type=Path)
+    explain.add_argument('--cwd', default='.', help='Directory relative to root')
+    explain.add_argument('--agent', required=True, choices=['codex', 'claude'])
+    explain.add_argument('--mode', default='default', choices=['default', 'both', 'claude-only'])
+    explain.add_argument('--max-bytes', type=int, default=32768)
+    contract = commands.add_parser('check', help='Check a JSON contract; its parent is the root')
+    contract.add_argument('manifest', type=Path)
+    for command in (explain, contract):
+        command.add_argument('--json', action='store_true', help='Print machine-readable results')
+    args = parser.parse_args(argv)
+    try:
+        if args.command == 'check':
+            report, code = check(args.manifest)
+        else:
+            report = resolve(args.root, args.cwd, args.agent, mode=args.mode, max_bytes=args.max_bytes)
+            code = 0
+    except (ResolutionError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        report, code = {'error': str(exc)}, 2
+    print(json.dumps(report, indent=2, ensure_ascii=True) if args.json else render(report))
+    return code

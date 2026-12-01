@@ -137,4 +137,6 @@ def resolve(root, cwd, agent, *, mode='default', max_bytes=32768):
             elif confined(root, path) not in seen:
                 result['excluded'].append({'path': path.relative_to(root).as_posix(),
                                            'reason': 'suppressed by Claude files or claude-only mode'})
+    result['excluded'] = [item for item in result['excluded']
+                          if confined(root, root / item['path']) not in seen]
     return result
