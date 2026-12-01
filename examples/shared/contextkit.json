@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "cases": [
+    {"name": "Codex receives shared guidance", "agent": "codex", "cwd": ".", "require": ["AGENTS.md"], "forbid": ["CLAUDE.md"]},
+    {"name": "Claude imports shared guidance", "agent": "claude", "cwd": ".", "require": ["AGENTS.md", "CLAUDE.md"]}
+  ]
+}
