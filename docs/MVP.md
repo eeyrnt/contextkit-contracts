@@ -32,7 +32,7 @@ Python standard library keeps this first slice easy to inspect and run. JSON avo
 - [x] Review agnix native-contract documentation (source revision recorded in CONFORMANCE.md).
 - [ ] Exercise closest competitor workflows before expanding scope.
 - [ ] Validate usefulness on two consented repositories; resolve or document false positives.
-- [ ] Verify installation/tests on Python 3.11+ across Linux, macOS and Windows in hosted CI. Local checks alone do not satisfy this gate.
+- [x] Hosted CI passed tests and installed-wheel checks on Python 3.11–3.13 across Linux, macOS and Windows; see VALIDATION.md.
 - [x] Owner directed publication of the alpha repository on 3 December.
 - [ ] Owner reviews stable-release scope, final name and license attribution.
 
