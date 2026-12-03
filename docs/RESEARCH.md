@@ -31,3 +31,7 @@ These sources were retrieved on the date above; profile behavior is frozen for r
 A repository can require shared guidance for each chosen agent/directory and forbid an unintended override. A change produces a deterministic pass/fail and explains why a file is absent. It runs locally without credentials, does not own the source instructions, and can coexist with Ruler or Rulesync output.
 
 Stop or contribute upstream if a competitor already handles this workflow well, if runtime differences make the model misleading, or if maintainers cannot identify a useful real regression. Before a public release, validate against installed agents and try the workflow on at least two consented repositories.
+
+## Follow-up — 3 December 2026
+
+Live Codex inspection disproved the initial empty-override fallback assumption: selection occurs before empty content is discarded. The corrected profile and source-pinned evidence are in [CONFORMANCE.md](CONFORMANCE.md). The agnix native-contract detail document was also retrieved; its reviewed scope is recorded there. Earlier notes above describe the initial research state, not the current validation status.

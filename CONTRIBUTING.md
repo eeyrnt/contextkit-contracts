@@ -6,4 +6,6 @@ For behavior changes, add a failing regression fixture first. Use temporary dire
 
 Unsupported input must fail clearly instead of silently widening a claim. Keep CLI JSON stable within a profile and reject misspelled contract fields. Before proposing a release, complete docs/MVP.md's gates.
 
-To report a defect, include Python/OS versions, a minimal sanitized directory tree, the contract, expected result, and actual output. Never include credentials or private instruction contents. No hosted issue tracker is configured yet.
+To report a defect, include Python/OS versions, a minimal sanitized directory tree, the contract, expected result, and actual output. Never include credentials or private instruction contents. Report issues at https://github.com/eeyrnt/contextkit-contracts/issues.
+
+The hosted test matrix covers Python 3.11–3.13 on Linux, macOS and Windows, including wheel installation outside the source checkout. Live agent probes are opt-in developer checks, never part of ordinary CI. See docs/CONFORMANCE.md.

@@ -12,6 +12,8 @@ def validate(document):
     cases = document['cases']
     if not isinstance(cases, list) or not cases:
         raise ResolutionError('cases must be a non-empty list')
+    if len(cases) > 100:
+        raise ResolutionError('Contract exceeds 100-case limit')
     names = set()
     allowed = {'name', 'agent', 'cwd', 'require', 'forbid', 'mode', 'max_bytes'}
     for case in cases:
@@ -76,6 +78,19 @@ def check(manifest):
 
 
 def render(report):
+    # Escape terminal controls in untrusted names, paths and error strings.
+    def safe(value):
+        if isinstance(value, str):
+            return ''.join(c if c.isprintable() else f'\\u{ord(c):04x}' for c in value)
+        if isinstance(value, list):
+            return [safe(item) for item in value]
+        if isinstance(value, dict):
+            return {key: safe(item) for key, item in value.items()}
+        return value
+    return _render(safe(report))
+
+
+def _render(report):
     if 'error' in report:
         return f"ERROR: {report['error']}"
     lines = [f"{report['profile']} — repository startup model (not a live agent trace)"]
@@ -106,8 +121,8 @@ def main(argv=None):
     explain.add_argument('--root', required=True, type=Path)
     explain.add_argument('--cwd', default='.', help='Directory relative to root')
     explain.add_argument('--agent', required=True, choices=['codex', 'claude'])
-    explain.add_argument('--mode', default='default', choices=['default', 'both', 'claude-only'])
-    explain.add_argument('--max-bytes', type=int, default=32768)
+    explain.add_argument('--mode', default=None, choices=['default', 'both', 'claude-only'])
+    explain.add_argument('--max-bytes', type=int, default=None)
     contract = commands.add_parser('check', help='Check a JSON contract; its parent is the root')
     contract.add_argument('manifest', type=Path)
     for command in (explain, contract):
@@ -117,7 +132,13 @@ def main(argv=None):
         if args.command == 'check':
             report, code = check(args.manifest)
         else:
-            report = resolve(args.root, args.cwd, args.agent, mode=args.mode, max_bytes=args.max_bytes)
+            if args.agent == 'codex' and args.mode is not None:
+                raise ResolutionError('--mode applies only to Claude')
+            if args.agent == 'claude' and args.max_bytes is not None:
+                raise ResolutionError('--max-bytes applies only to Codex')
+            report = resolve(args.root, args.cwd, args.agent,
+                             mode=args.mode or 'default',
+                             max_bytes=32768 if args.max_bytes is None else args.max_bytes)
             code = 0
     except (ResolutionError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         report, code = {'error': str(exc)}, 2

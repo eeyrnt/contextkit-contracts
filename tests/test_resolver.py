@@ -14,7 +14,7 @@ class ResolverTests(unittest.TestCase):
     def put(self, name, text='rules'):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding='utf-8')
 
     def paths(self, agent='codex', cwd='.', **kw):
         return [x['path'] for x in resolve(self.root, cwd, agent, **kw)['files']]
@@ -31,10 +31,13 @@ class ResolverTests(unittest.TestCase):
         self.put('app/AGENTS.override.md')
         self.assertEqual(self.paths(cwd='app'), ['AGENTS.md', 'app/AGENTS.override.md'])
 
-    def test_empty_override_falls_back(self):
+    def test_empty_override_shadows_regular_file(self):
         self.put('AGENTS.override.md', ' \n')
         self.put('AGENTS.md')
-        self.assertEqual(self.paths(), ['AGENTS.md'])
+        self.assertEqual(self.paths(), [])
+        result = resolve(self.root, '.', 'codex')
+        self.assertEqual({x['path'] for x in result['excluded']},
+                         {'AGENTS.override.md', 'AGENTS.md'})
 
     def test_claude_agents_fallback(self):
         self.put('AGENTS.md')
@@ -133,3 +136,17 @@ class ResolverTests(unittest.TestCase):
         (self.root / 'AGENTS.md').mkdir()
         with self.assertRaises(ResolutionError):
             self.paths()
+
+    def test_import_file_count_is_bounded(self):
+        self.put('CLAUDE.md', '\n'.join(f'@part{i}.md' for i in range(256)))
+        for i in range(256):
+            self.put(f'part{i}.md')
+        with self.assertRaisesRegex(ResolutionError, '256 files'):
+            self.paths('claude')
+
+    def test_total_import_bytes_are_bounded(self):
+        self.put('CLAUDE.md', '\n'.join(f'@part{i}.md' for i in range(9)))
+        for i in range(9):
+            self.put(f'part{i}.md', 'x' * (1024 * 1024))
+        with self.assertRaisesRegex(ResolutionError, '8 MiB'):
+            self.paths('claude')

@@ -1,6 +1,6 @@
 # MVP: ContextKit Contracts
 
-Status: implemented local alpha, not release-ready. Working name, not a registered package or public repository.
+Status: implemented local alpha, not release-ready. Public alpha repository; package name remains provisional and is not registered.
 
 ## User and job
 
@@ -27,10 +27,13 @@ Python standard library keeps this first slice easy to inspect and run. JSON avo
 - [x] Tested discovery and contract runner with example.
 - [x] Invalid inputs and selected filesystem escape cases fail without stack traces.
 - [x] Documentation states scope, assumptions and alternatives.
-- [ ] Compare fixture results to real Claude/Codex sessions and record exact versions/settings. Current tests validate our model, not runtime conformance.
-- [ ] Review agnix native contracts and exercise closest competitor workflows.
+- [x] Compare seven Codex fixtures with its local prompt inspector; record version and settings scope in CONFORMANCE.md.
+- [ ] Validate Claude startup discovery and broaden Codex coverage beyond these seven cases.
+- [x] Review agnix native-contract documentation (source revision recorded in CONFORMANCE.md).
+- [ ] Exercise closest competitor workflows before expanding scope.
 - [ ] Validate usefulness on two consented repositories; resolve or document false positives.
-- [ ] Verify installation/tests on Python 3.11+ across Linux, macOS and Windows in hosted CI. Local checks alone do not satisfy this gate.
-- [ ] Owner reviews code/limitations, chooses final name and license attribution, and explicitly directs external publication.
+- [x] Hosted CI passed tests and installed-wheel checks on Python 3.11–3.13 across Linux, macOS and Windows; see VALIDATION.md.
+- [x] Owner directed publication of the alpha repository on 3 December.
+- [ ] Owner reviews stable-release scope, final name and license attribution.
 
 A feature freeze applies until the conformance and usefulness gates are met. A small tool we can explain and trust is the goal; release dates do not justify relaxing these gates.
