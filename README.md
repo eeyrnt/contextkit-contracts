@@ -76,3 +76,38 @@ The named profile `repo-startup-2026-12-03` assumes the supplied root is the pro
 - [Contributing](CONTRIBUTING.md)
 
 The resolver performs bounded reads and emits a file set with reasons. The CLI validates contracts, evaluates assertions, and renders text/JSON. Both use the standard library. Tests use temporary real directories and subprocesses, including the pass → suppress → fail user journey.
+
+## What this tool is—and how to use it well
+
+ContextKit is a Python command-line tool, not an installed Claude/Codex skill. You can ask an agent to run it, but no SKILL.md, prompt installation, or model subscription is required for ordinary checks.
+
+An instruction **contract** is a small JSON test describing which files you expect an agent to receive at startup. ContextKit computes a bounded model of file discovery and compares it with those expectations. It does not judge whether the instructions are good, whether two sentences contradict each other, or whether the agent obeys them.
+
+### A complete review workflow
+
+1. Put shared guidance in `AGENTS.md`. If your Claude setup requires an explicit import, place `@AGENTS.md` on its own line in `CLAUDE.md`.
+2. Create a contract at the repository root. Add a case for each agent and launch directory you actually use. For a monorepo, `cwd` might be `packages/api`; the directory must already exist.
+3. Run `contextkit explain --root . --cwd packages/api --agent codex` to inspect discovery before choosing assertions.
+4. Run `contextkit check contextkit.json`. A required file missing from the modeled set fails the contract. Use `forbid` when a particular file must not be selected.
+5. Keep the contract in version control. Run it after instruction-file changes and in your project's CI alongside its ordinary tests.
+6. Investigate a failure before changing the expectation. Removing a required path just to make CI green defeats the purpose.
+
+For example, adding an empty `AGENTS.override.md` beside `AGENTS.md` causes Codex to select the override and discard its empty content. It does not fall back to the shared file. A contract requiring `AGENTS.md` catches that regression. Fix the unintended override or deliberately change the contract when the behavior is intended.
+
+### Reading the result
+
+`PASS` means the specified assertions match this profile under its documented assumptions. `FAIL` means the model completed but an expectation was violated. `ERROR` means ContextKit could not make a supported determination; resolve the error instead of treating it as an ordinary mismatch.
+
+For automation, use `--json` and the process exit code. Do not parse the human output. The report lists selected paths, exclusion reasons and assertion failures. Keep reports private when repository names or paths are sensitive.
+
+### Choosing another tool
+
+Use Ruler or Rulesync when you need to generate or synchronize configurations. Use a broader linter such as agnix when you need configuration-format validation. ContextKit's experiment is narrower: repository-owned assertions about file reachability for specific agent/launch-directory combinations. These tools can be complementary; ContextKit does not replace their checks.
+
+## Security and operating limits
+
+Instruction text is data: the ordinary CLI neither executes it nor sends it elsewhere. Human-readable output escapes control characters. Analysis is capped at 100 contract cases, 256 loaded files and 8 MiB of loaded content per case, in addition to the 1 MiB per-file limit and four-hop import limit. These are safety limits, not agent context-window limits.
+
+Path containment is checked after resolving symlinks. This is not a race-proof filesystem sandbox: another process changing files between checks and reads can invalidate assumptions, and hard links do not reveal the original location of their content. Run on a stable checkout with only the filesystem access you intend to grant. The developer-only runtime probe executes an explicitly selected installed Codex binary and is a separate trust boundary.
+
+See [the security review](docs/SECURITY_REVIEW.md) for the audit scope, findings, evidence and remaining risks. No audit establishes that software has no vulnerabilities.

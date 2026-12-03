@@ -12,6 +12,8 @@ def validate(document):
     cases = document['cases']
     if not isinstance(cases, list) or not cases:
         raise ResolutionError('cases must be a non-empty list')
+    if len(cases) > 100:
+        raise ResolutionError('Contract exceeds 100-case limit')
     names = set()
     allowed = {'name', 'agent', 'cwd', 'require', 'forbid', 'mode', 'max_bytes'}
     for case in cases:
@@ -76,6 +78,19 @@ def check(manifest):
 
 
 def render(report):
+    # Escape terminal controls in untrusted names, paths and error strings.
+    def safe(value):
+        if isinstance(value, str):
+            return ''.join(c if c.isprintable() else f'\\u{ord(c):04x}' for c in value)
+        if isinstance(value, list):
+            return [safe(item) for item in value]
+        if isinstance(value, dict):
+            return {key: safe(item) for key, item in value.items()}
+        return value
+    return _render(safe(report))
+
+
+def _render(report):
     if 'error' in report:
         return f"ERROR: {report['error']}"
     lines = [f"{report['profile']} — repository startup model (not a live agent trace)"]

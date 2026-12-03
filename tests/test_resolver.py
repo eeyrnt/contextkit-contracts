@@ -136,3 +136,17 @@ class ResolverTests(unittest.TestCase):
         (self.root / 'AGENTS.md').mkdir()
         with self.assertRaises(ResolutionError):
             self.paths()
+
+    def test_import_file_count_is_bounded(self):
+        self.put('CLAUDE.md', '\n'.join(f'@part{i}.md' for i in range(256)))
+        for i in range(256):
+            self.put(f'part{i}.md')
+        with self.assertRaisesRegex(ResolutionError, '256 files'):
+            self.paths('claude')
+
+    def test_total_import_bytes_are_bounded(self):
+        self.put('CLAUDE.md', '\n'.join(f'@part{i}.md' for i in range(9)))
+        for i in range(9):
+            self.put(f'part{i}.md', 'x' * (1024 * 1024))
+        with self.assertRaisesRegex(ResolutionError, '8 MiB'):
+            self.paths('claude')

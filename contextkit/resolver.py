@@ -95,6 +95,8 @@ def resolve(root, cwd, agent, *, mode='default', max_bytes=32768):
         total += len(content.encode('utf-8'))
         if agent == 'codex' and total > max_bytes:
             raise ResolutionError('Codex byte budget exceeded; partial files are not modeled')
+        if len(seen) >= 256 or total > 8 * FILE_LIMIT:
+            raise ResolutionError('Analysis exceeds 256 files or 8 MiB total content')
         seen.add(canonical)
         result['files'].append({'path': path.relative_to(root).as_posix(), 'reason': reason})
         if agent == 'claude':
