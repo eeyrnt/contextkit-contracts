@@ -106,8 +106,8 @@ def main(argv=None):
     explain.add_argument('--root', required=True, type=Path)
     explain.add_argument('--cwd', default='.', help='Directory relative to root')
     explain.add_argument('--agent', required=True, choices=['codex', 'claude'])
-    explain.add_argument('--mode', default='default', choices=['default', 'both', 'claude-only'])
-    explain.add_argument('--max-bytes', type=int, default=32768)
+    explain.add_argument('--mode', default=None, choices=['default', 'both', 'claude-only'])
+    explain.add_argument('--max-bytes', type=int, default=None)
     contract = commands.add_parser('check', help='Check a JSON contract; its parent is the root')
     contract.add_argument('manifest', type=Path)
     for command in (explain, contract):
@@ -117,7 +117,13 @@ def main(argv=None):
         if args.command == 'check':
             report, code = check(args.manifest)
         else:
-            report = resolve(args.root, args.cwd, args.agent, mode=args.mode, max_bytes=args.max_bytes)
+            if args.agent == 'codex' and args.mode is not None:
+                raise ResolutionError('--mode applies only to Claude')
+            if args.agent == 'claude' and args.max_bytes is not None:
+                raise ResolutionError('--max-bytes applies only to Codex')
+            report = resolve(args.root, args.cwd, args.agent,
+                             mode=args.mode or 'default',
+                             max_bytes=32768 if args.max_bytes is None else args.max_bytes)
             code = 0
     except (ResolutionError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         report, code = {'error': str(exc)}, 2

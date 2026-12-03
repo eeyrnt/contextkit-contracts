@@ -82,3 +82,12 @@ class CliTests(unittest.TestCase):
                         {'require': [], 'forbid': []}):
             with self.subTest(changes=changes):
                 self.assertEqual(self.run_cli('check', self.contract(**changes)).returncode, 2)
+
+    def test_explain_rejects_options_for_other_agent(self):
+        for agent, option, value in [('codex', '--mode', 'both'),
+                                     ('claude', '--max-bytes', '10')]:
+            with self.subTest(agent=agent):
+                run = self.run_cli('explain', '--root', str(self.root),
+                                   '--agent', agent, option, value, '--json')
+                self.assertEqual(run.returncode, 2)
+                self.assertIn('error', json.loads(run.stdout))
