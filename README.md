@@ -58,15 +58,15 @@ Optional case fields: Claude `mode` is `default`, `both`, or `claude-only`; Code
 
 ## Scope and limitations
 
-The named profile `repo-startup-2026-12-02` assumes the supplied root is the project root and that no outside configuration changes discovery. It deliberately does not inspect your home directory or infer your installed agent's settings/version.
+The named profile `repo-startup-2026-12-03` assumes the supplied root is the project root and that no outside configuration changes discovery. It deliberately does not inspect your home directory or infer your installed agent's settings/version.
 
-- Codex: root-to-launch-directory selection, non-empty overrides, default filenames, and conservative byte-limit refusal. No custom fallback filenames, global files, or partial truncation simulation.
+- Codex: root-to-launch-directory selection, override selection (even an empty override shadows AGENTS.md), default filenames, and conservative byte-limit refusal. No custom fallback filenames, global files, or partial truncation simulation.
 - Claude: project/local startup filenames, AGENTS fallback and explicit modes, deduplication, and standalone relative `@file` imports through four hops. Inline/escaped/quoted imports are unsupported and rejected when detected; the simplified Markdown parser is not a full CommonMark parser.
 - `.claude/rules` on the launch chain is rejected. Managed policy, user files, ancestors above root, settings/exclusions, hooks, plugins, auto memory, additional directories, and lazy descendant loading are outside the model. They are not automatically detected; a pass makes no claim about them.
 - Imports outside root are refused. For imports inside root but outside the launch directory, the model assumes runtime approval has already been granted. Symlink targets must remain inside root; aliases are deduplicated, and imported paths use resolved names. Symlink behavior is not claimed to match either runtime exactly.
 - UTF-8 regular files only, at most 1 MiB each. No protection against a hostile process changing files during analysis; run on a stable checkout. No semantic contradiction detection, stale-command checks, or generated configurations.
 
-**Do not use a green result as a security or policy-enforcement guarantee.** Confirm the actual session's loaded context before depending on these assumptions. Live-runtime conformance testing remains a release gate.
+**Do not use a green result as a security or policy-enforcement guarantee.** Confirm the actual session's loaded context before depending on these assumptions. Seven Codex startup cases have been checked against the installed runtime; Claude conformance and broader runtime coverage remain release gates. See [compatibility evidence](docs/CONFORMANCE.md).
 
 ## Development and decisions
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contextkit-contracts"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Repository-scoped instruction reachability contracts for Claude Code and Codex"
 readme = "README.md"
 requires-python = ">=3.11"

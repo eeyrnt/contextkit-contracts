@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a2 — development, 3 December 2026
+
+- Fixed Codex empty-override handling: an existing empty override shadows the sibling AGENTS.md. The old profile could incorrectly pass a required-file assertion.
+- Advanced the model profile to repo-startup-2026-12-03; rerun existing contracts after upgrading.
+- Added an opt-in Codex prompt-inspection harness and seven recorded matching cases.
+- Added a nine-job hosted test and wheel-installation matrix.
+
 ## 0.1.0a1 — local alpha, 2 December 2026
 
 - Added repository-scoped startup instruction explanations for Codex and Claude.

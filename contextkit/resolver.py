@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import stat
 
-PROFILE = 'repo-startup-2026-12-02'
+PROFILE = 'repo-startup-2026-12-03'
 FILE_LIMIT = 1024 * 1024
 
 
@@ -119,9 +119,14 @@ def resolve(root, cwd, agent, *, mode='default', max_bytes=32768):
                     if chosen is not None:
                         result['excluded'].append({'path': path.relative_to(root).as_posix(),
                                                    'reason': 'shadowed by AGENTS.override.md'})
-                    elif read(root, path).strip():
+                    else:
                         chosen = path
-                        add(path, 'first non-empty candidate in directory')
+                        if read(root, path).strip():
+                            add(path, 'first existing candidate in directory')
+                        else:
+                            result['excluded'].append({
+                                'path': path.relative_to(root).as_posix(),
+                                'reason': 'empty selected file; lower-priority files remain shadowed'})
             continue
         if present(directory / '.claude/rules'):
             raise ResolutionError('.claude/rules is outside this startup-file profile')
