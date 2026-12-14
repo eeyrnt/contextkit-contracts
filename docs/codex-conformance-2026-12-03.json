@@ -1,0 +1,91 @@
+{
+  "profile": "repo-startup-2026-12-03",
+  "checked_at": "2026-12-03T05:00:27.782567+00:00",
+  "platform": "Darwin",
+  "method": "codex debug prompt-input",
+  "configuration": "installed user configuration; temporary git repositories",
+  "scope": "synthetic project-file marker presence only",
+  "cases": [
+    {
+      "name": "shared",
+      "status": "match",
+      "predicted": [
+        "AGENTS.md"
+      ],
+      "observed": [
+        "AGENTS.md"
+      ],
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "override",
+      "status": "match",
+      "predicted": [
+        "AGENTS.override.md"
+      ],
+      "observed": [
+        "AGENTS.override.md"
+      ],
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "empty-override",
+      "status": "match",
+      "predicted": [],
+      "observed": [],
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "whitespace-override",
+      "status": "match",
+      "predicted": [],
+      "observed": [],
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "nested-launch",
+      "status": "match",
+      "predicted": [
+        "AGENTS.md",
+        "app/AGENTS.md"
+      ],
+      "observed": [
+        "AGENTS.md",
+        "app/AGENTS.md"
+      ],
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "descendant-not-startup",
+      "status": "match",
+      "predicted": [
+        "AGENTS.md"
+      ],
+      "observed": [
+        "AGENTS.md"
+      ],
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "nested-override",
+      "status": "match",
+      "predicted": [
+        "AGENTS.md",
+        "app/AGENTS.override.md"
+      ],
+      "observed": [
+        "AGENTS.md",
+        "app/AGENTS.override.md"
+      ],
+      "missing": [],
+      "unexpected": []
+    }
+  ],
+  "runtime": "codex-cli 0.171.0-alpha.13"
+}

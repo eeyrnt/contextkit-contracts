@@ -82,3 +82,64 @@ class CliTests(unittest.TestCase):
                         {'require': [], 'forbid': []}):
             with self.subTest(changes=changes):
                 self.assertEqual(self.run_cli('check', self.contract(**changes)).returncode, 2)
+
+    def test_explain_rejects_options_for_other_agent(self):
+        for agent, option, value in [('codex', '--mode', 'both'),
+                                     ('claude', '--max-bytes', '10')]:
+            with self.subTest(agent=agent):
+                run = self.run_cli('explain', '--root', str(self.root),
+                                   '--agent', agent, option, value, '--json')
+                self.assertEqual(run.returncode, 2)
+                self.assertIn('error', json.loads(run.stdout))
+
+    def test_init_preview_does_not_write(self):
+        run = self.run_cli('init', '--root', str(self.root), '--json')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)['contract']['cases'][0]['require'], ['AGENTS.md'])
+        self.assertFalse((self.root / 'contextkit.json').exists())
+
+    def test_init_write_and_refuse_overwrite(self):
+        run = self.run_cli('init', '--root', str(self.root), '--write', '--json')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        path = self.root / 'contextkit.json'
+        before = path.read_bytes()
+        self.assertEqual(self.run_cli('check', str(path)).returncode, 0)
+        self.assertEqual(self.run_cli('init', '--root', str(self.root), '--write').returncode, 2)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_init_empty_repository_is_error(self):
+        (self.root / 'AGENTS.md').unlink()
+        self.assertEqual(self.run_cli('init', '--root', str(self.root)).returncode, 2)
+
+    def test_duplicate_json_fields_are_rejected(self):
+        manifest = self.contract()
+        Path(manifest).write_text('{"version":0,"version":1,"cases":[]}')
+        run = self.run_cli('check', manifest, '--json')
+        self.assertEqual(run.returncode, 2)
+        self.assertIn('Duplicate', json.loads(run.stdout)['error'])
+
+    def test_manifest_symlink_cannot_rebase_repository(self):
+        with tempfile.TemporaryDirectory() as other:
+            target = Path(other) / 'contract.json'
+            target.write_text(json.dumps({'version': 1, 'cases': [
+                {'name': 'outside', 'agent': 'codex', 'cwd': '.', 'require': ['AGENTS.md']}]}))
+            (Path(other) / 'AGENTS.md').write_text('outside')
+            link = self.root / 'contextkit.json'
+            link.symlink_to(target)
+            run = self.run_cli('check', str(link), '--json')
+            self.assertEqual(run.returncode, 2)
+            self.assertIn('error', json.loads(run.stdout))
+
+    def test_init_refuses_symlink_destination(self):
+        with tempfile.TemporaryDirectory() as other:
+            target = Path(other) / 'untouched.json'
+            target.write_text('keep me')
+            (self.root / 'contextkit.json').symlink_to(target)
+            self.assertEqual(self.run_cli('init', '--root', str(self.root), '--write').returncode, 2)
+            self.assertEqual(target.read_text(), 'keep me')
+
+    def test_nul_directory_is_clean_error(self):
+        run = self.run_cli('check', self.contract(cwd='bad\x00path'), '--json')
+        self.assertEqual(run.returncode, 2)
+        self.assertIn('error', run.stdout)
+        self.assertNotIn('Traceback', run.stderr)

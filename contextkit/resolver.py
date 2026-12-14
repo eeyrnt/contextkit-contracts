@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import stat
 
-PROFILE = 'repo-startup-2026-12-02'
+PROFILE = 'repo-startup-2026-12-03'
 FILE_LIMIT = 1024 * 1024
 
 
@@ -35,9 +35,24 @@ def read(root, path):
 
 def imports(text):
     """Support standalone unquoted imports; refuse ambiguous inline syntax."""
-    text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+    # Linear comment scanning avoids repeated regex retries on unclosed comments.
+    parts = []
+    cursor = 0
+    while True:
+        start = text.find('<!--', cursor)
+        if start < 0:
+            parts.append(text[cursor:])
+            break
+        parts.append(text[cursor:start])
+        end = text.find('-->', start + 4)
+        if end < 0:
+            raise ResolutionError('Unclosed HTML comment is unsupported')
+        cursor = end + 3
+    text = ''.join(parts)
     fence = None
     for line in text.splitlines():
+        if len(line) > 4096 or re.search(r'`{17}', line):
+            raise ResolutionError('Markdown line exceeds supported parsing limits')
         stripped = line.strip()
         marker = re.match(r'^(`{3,}|~{3,})', stripped)
         if marker:
@@ -95,6 +110,8 @@ def resolve(root, cwd, agent, *, mode='default', max_bytes=32768):
         total += len(content.encode('utf-8'))
         if agent == 'codex' and total > max_bytes:
             raise ResolutionError('Codex byte budget exceeded; partial files are not modeled')
+        if len(seen) >= 256 or total > 8 * FILE_LIMIT:
+            raise ResolutionError('Analysis exceeds 256 files or 8 MiB total content')
         seen.add(canonical)
         result['files'].append({'path': path.relative_to(root).as_posix(), 'reason': reason})
         if agent == 'claude':
@@ -119,9 +136,14 @@ def resolve(root, cwd, agent, *, mode='default', max_bytes=32768):
                     if chosen is not None:
                         result['excluded'].append({'path': path.relative_to(root).as_posix(),
                                                    'reason': 'shadowed by AGENTS.override.md'})
-                    elif read(root, path).strip():
+                    else:
                         chosen = path
-                        add(path, 'first non-empty candidate in directory')
+                        if read(root, path).strip():
+                            add(path, 'first existing candidate in directory')
+                        else:
+                            result['excluded'].append({
+                                'path': path.relative_to(root).as_posix(),
+                                'reason': 'empty selected file; lower-priority files remain shadowed'})
             continue
         if present(directory / '.claude/rules'):
             raise ResolutionError('.claude/rules is outside this startup-file profile')
