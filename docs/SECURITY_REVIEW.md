@@ -24,3 +24,13 @@ The CI workflow uses commit-pinned actions, read-only repository permissions and
 Containment does not defend against concurrent filesystem mutation or identify outside-origin hard links. Reports may contain file paths and case names; they are not guaranteed free of sensitive metadata. Import limits bound individual analyses but do not provide a strict CPU/time limit for the ordinary CLI. No model-level policy enforcement, prompt-injection prevention or semantic instruction safety is claimed.
 
 Claude runtime parity and real-repository usefulness remain separate, unfinished release gates. This review does not mark them complete.
+
+## Follow-up adversarial review — 14 December 2026
+
+Reproduced and fixed a boundary-confusion defect: resolving the manifest symlink before selecting the repository root could silently run the contract against an outside directory. The requested manifest parent now establishes the boundary before the file is resolved; outside targets fail. A regression demonstrated a false pass before the fix.
+
+Replaced repeated regex searching for HTML comments with a linear scan and reject unclosed comments. Claude import parsing now rejects lines over 4096 characters or backtick runs over 16 characters, bounding potentially expensive code-span parsing. This is deliberately conservative: some valid Markdown now returns an analysis error rather than being approximated.
+
+Added regression coverage for outside manifest symlinks, exclusive-init symlink refusal with unchanged target contents, NUL directory inputs, oversized Markdown lines and unclosed comments. All 49 tests pass locally. Core package import review found only standard-library/local modules and no subprocess/network clients. This was not a complete dependency advisory scan or an independent audit.
+
+Residual risks remain: concurrent filesystem mutation, outside-origin hard links, installed runtime/build-tool trust, and incomplete fidelity to agent Markdown/discovery. Do not run the tool with privileges exceeding those needed to read the intended checkout. No claim of zero vulnerabilities or security enforcement is made.

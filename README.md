@@ -137,3 +137,5 @@ Instruction text is data: the ordinary CLI neither executes it nor sends it else
 Path containment is checked after resolving symlinks. This is not a race-proof filesystem sandbox: another process changing files between checks and reads can invalidate assumptions, and hard links do not reveal the original location of their content. Run on a stable checkout with only the filesystem access you intend to grant. The developer-only runtime probe executes an explicitly selected installed Codex binary and is a separate trust boundary.
 
 See [the security review](docs/SECURITY_REVIEW.md) for the audit scope, findings, evidence and remaining risks. No audit establishes that software has no vulnerabilities.
+
+Security follow-up: contract symlinks cannot move the requested repository boundary outside their parent. Claude import parsing rejects unclosed HTML comments, lines longer than 4096 characters and backtick runs longer than 16 characters. Reformat such files or use a supported layout; an error must not be interpreted as a successful check.

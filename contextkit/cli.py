@@ -82,7 +82,9 @@ def initialize(root, cwd='.', agent='both', write=False):
 
 
 def check(manifest):
-    manifest = Path(manifest).resolve()
+    supplied = Path(manifest).absolute()
+    # Preserve the requested parent as the boundary; never rebase via a file symlink.
+    manifest = supplied.parent.resolve() / supplied.name
     cases = validate(json.loads(read(manifest.parent, manifest), object_pairs_hook=unique_fields))
     report = {'profile': PROFILE, 'scope': 'repository startup only', 'cases': []}
     exit_code = 0

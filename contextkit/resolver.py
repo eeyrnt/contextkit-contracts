@@ -35,9 +35,24 @@ def read(root, path):
 
 def imports(text):
     """Support standalone unquoted imports; refuse ambiguous inline syntax."""
-    text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+    # Linear comment scanning avoids repeated regex retries on unclosed comments.
+    parts = []
+    cursor = 0
+    while True:
+        start = text.find('<!--', cursor)
+        if start < 0:
+            parts.append(text[cursor:])
+            break
+        parts.append(text[cursor:start])
+        end = text.find('-->', start + 4)
+        if end < 0:
+            raise ResolutionError('Unclosed HTML comment is unsupported')
+        cursor = end + 3
+    text = ''.join(parts)
     fence = None
     for line in text.splitlines():
+        if len(line) > 4096 or re.search(r'`{17}', line):
+            raise ResolutionError('Markdown line exceeds supported parsing limits')
         stripped = line.strip()
         marker = re.match(r'^(`{3,}|~{3,})', stripped)
         if marker:

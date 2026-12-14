@@ -147,6 +147,16 @@ class ResolverTests(unittest.TestCase):
     def test_total_import_bytes_are_bounded(self):
         self.put('CLAUDE.md', '\n'.join(f'@part{i}.md' for i in range(9)))
         for i in range(9):
-            self.put(f'part{i}.md', 'x' * (1024 * 1024))
+            self.put(f'part{i}.md', ('x' * 1023 + '\n') * 1024)
         with self.assertRaisesRegex(ResolutionError, '8 MiB'):
+            self.paths('claude')
+
+    def test_pathological_markdown_line_rejected(self):
+        self.put('CLAUDE.md', '`' * 5000)
+        with self.assertRaises(ResolutionError):
+            self.paths('claude')
+
+    def test_unclosed_comment_rejected(self):
+        self.put('CLAUDE.md', '<!--' * 1000)
+        with self.assertRaises(ResolutionError):
             self.paths('claude')
