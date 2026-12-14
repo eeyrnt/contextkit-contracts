@@ -52,9 +52,38 @@ def validate(document):
     return cases
 
 
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ResolutionError(f'Duplicate JSON field: {key}')
+        result[key] = value
+    return result
+
+
+def initialize(root, cwd='.', agent='both', write=False):
+    root = Path(root).resolve()
+    cases = []
+    for target in (('codex', 'claude') if agent == 'both' else (agent,)):
+        result = resolve(root, cwd, target)
+        paths = [item['path'] for item in result['files']]
+        if not paths:
+            raise ResolutionError(f'No modeled instructions for {target}; add instructions or choose another agent')
+        cases.append({'name': f'{target} startup in {cwd}', 'agent': target,
+                      'cwd': cwd, 'require': paths})
+    document = {'version': 1, 'cases': cases}
+    validate(document)
+    if write:
+        # Exclusive creation also refuses existing symlinks; no force option.
+        with (root / 'contextkit.json').open('x', encoding='utf-8') as stream:
+            stream.write(json.dumps(document, indent=2) + '\n')
+    return {'contract': document, 'written': write,
+            'notice': 'Review the baseline: current discovery is not proof of intended behavior.'}
+
+
 def check(manifest):
     manifest = Path(manifest).resolve()
-    cases = validate(json.loads(read(manifest.parent, manifest)))
+    cases = validate(json.loads(read(manifest.parent, manifest), object_pairs_hook=unique_fields))
     report = {'profile': PROFILE, 'scope': 'repository startup only', 'cases': []}
     exit_code = 0
     for case in cases:
@@ -91,6 +120,8 @@ def render(report):
 
 
 def _render(report):
+    if 'contract' in report:
+        return ('Created contextkit.json' if report['written'] else 'Preview; use --write to create contextkit.json') + '\n' + report['notice'] + '\n' + json.dumps(report['contract'], indent=2, ensure_ascii=True)
     if 'error' in report:
         return f"ERROR: {report['error']}"
     lines = [f"{report['profile']} — repository startup model (not a live agent trace)"]
@@ -116,6 +147,7 @@ def _render(report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Test repository instruction reachability contracts')
+    parser.add_argument('--version', action='version', version='ContextKit 1.0.0rc1')
     commands = parser.add_subparsers(dest='command', required=True)
     explain = commands.add_parser('explain', help='Explain modeled startup discovery')
     explain.add_argument('--root', required=True, type=Path)
@@ -124,12 +156,19 @@ def main(argv=None):
     explain.add_argument('--mode', default=None, choices=['default', 'both', 'claude-only'])
     explain.add_argument('--max-bytes', type=int, default=None)
     contract = commands.add_parser('check', help='Check a JSON contract; its parent is the root')
-    contract.add_argument('manifest', type=Path)
-    for command in (explain, contract):
+    contract.add_argument('manifest', type=Path, nargs='?', default=Path('contextkit.json'))
+    setup = commands.add_parser('init', help='Preview or create a contract from modeled discovery')
+    setup.add_argument('--root', type=Path, default=Path('.'))
+    setup.add_argument('--cwd', default='.')
+    setup.add_argument('--agent', choices=['codex', 'claude', 'both'], default='both')
+    setup.add_argument('--write', action='store_true', help='Create contextkit.json without overwriting')
+    for command in (explain, contract, setup):
         command.add_argument('--json', action='store_true', help='Print machine-readable results')
     args = parser.parse_args(argv)
     try:
-        if args.command == 'check':
+        if args.command == 'init':
+            report, code = initialize(args.root, args.cwd, args.agent, args.write), 0
+        elif args.command == 'check':
             report, code = check(args.manifest)
         else:
             if args.agent == 'codex' and args.mode is not None:
@@ -140,7 +179,7 @@ def main(argv=None):
                              mode=args.mode or 'default',
                              max_bytes=32768 if args.max_bytes is None else args.max_bytes)
             code = 0
-    except (ResolutionError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+    except (ResolutionError, OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         report, code = {'error': str(exc)}, 2
     print(json.dumps(report, indent=2, ensure_ascii=True) if args.json else render(report))
     return code

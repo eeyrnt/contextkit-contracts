@@ -1,10 +1,36 @@
 # ContextKit Contracts
 
-**Local alpha.** Test whether required instruction files are reachable under an explicit, repository-scoped startup model for Claude Code and Codex.
+**v1 release candidate (1.0.0rc1).** Test whether required instruction files are reachable under an explicit, repository-scoped startup model for Claude Code and Codex.
 
 A repository has shared `AGENTS.md` guidance. Someone adds `CLAUDE.local.md`. The files still look valid, but Claude's default discovery can stop selecting the shared file. ContextKit lets the repository say “this file must remain reachable” and catches that change.
 
 This is a model-based regression check, **not a live agent trace or proof that an agent follows instructions**. No network, AI calls, file rewriting, or runtime dependencies. Package name is provisional and has not been registered.
+
+## Start a project contract
+
+From a checkout of this release candidate, install into a virtual environment with `python3 -m pip install .` (activate your environment first). In the repository you want to check:
+
+```sh
+contextkit init                  # preview a proposed contract for both agents
+contextkit init --write          # create contextkit.json; never overwrite
+contextkit check                 # check ./contextkit.json
+contextkit check --json          # machine-readable report and CI exit code
+contextkit --version
+```
+
+For a single agent, use `contextkit init --agent codex --write`. For a nested launch directory, use `--cwd packages/api`. `--root /path/to/repo` controls the repository boundary. The generated contract is a starting point: review its required files against your intended behavior. A baseline of a broken configuration is still broken. Initialization refuses unsupported analysis and agents with no modeled instruction files instead of writing a vacuous passing contract.
+
+Only `init --write` writes a file. `init` without that flag, `check` and `explain` are read-only. No agent instruction files are generated or modified. Re-running `init --write` fails if the contract exists; edit the existing contract deliberately.
+
+## Add the check to CI
+
+Install a reviewed, pinned ContextKit revision in your CI environment, then run:
+
+```sh
+contextkit check contextkit.json --json
+```
+
+The command exits nonzero for assertion failures or incomplete analysis, so ordinary CI runners fail the step. Do not append `|| true`. No API keys or agent subscriptions are needed. This project's own workflow demonstrates tests and installed-wheel verification across operating systems; a package-registry release has not yet been published.
 
 ## Try it
 

@@ -1,6 +1,6 @@
 # MVP: ContextKit Contracts
 
-Status: implemented local alpha, not release-ready. Public alpha repository; package name remains provisional and is not registered.
+Status: v1 release candidate in development; stable-release validation remains incomplete. Public alpha repository; package name remains provisional and is not registered.
 
 ## User and job
 
@@ -36,4 +36,4 @@ Python standard library keeps this first slice easy to inspect and run. JSON avo
 - [x] Owner directed publication of the alpha repository on 3 December.
 - [ ] Owner reviews stable-release scope, final name and license attribution.
 
-A feature freeze applies until the conformance and usefulness gates are met. A small tool we can explain and trust is the goal; release dates do not justify relaxing these gates.
+The owner requested a complete v1 workflow on 14 December. Initialization and onboarding are now in scope; the conformance and usefulness gates still apply to a stable release. A small tool we can explain and trust is the goal; release dates do not justify relaxing these gates.
