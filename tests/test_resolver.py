@@ -14,7 +14,7 @@ class ResolverTests(unittest.TestCase):
     def put(self, name, text='rules'):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8')
+        path.write_bytes(text.encode('utf-8'))
 
     def paths(self, agent='codex', cwd='.', **kw):
         return [x['path'] for x in resolve(self.root, cwd, agent, **kw)['files']]
